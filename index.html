@@ -5028,7 +5028,11 @@ const LUS_URL='https://nimaom0.github.io/forma/';
 const LPMAP={'0123':'01','0132':'02','0213':'03','0231':'04','0312':'05','0321':'06','1023':'07','1032':'10','1203':'11','1230':'12','1302':'13','1320':'14','2013':'15','2031':'16','2103':'17','2130':'20','2301':'21','2310':'22','3012':'23','3021':'24','3102':'25','3120':'26','3201':'27','3210':'30','0033':'51','0222':'52','0303':'53','0330':'54','1113':'55','1122':'56','1131':'57','1212':'60','1221':'61','1311':'62','2022':'63','2112':'64','2121':'65','2202':'66','2211':'67','2220':'70','3003':'71','3030':'72','3111':'73','3300':'74'};
 function lusEndec(src,base){const C='0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';let num=[...src].map(c=>C.indexOf(c)),len=num.length,res='',nl=1;
  while(nl){let d=0;nl=0;for(let i=0;i<len;i++){d=d*base+num[i];if(d>=64){num[nl++]=Math.floor(d/64);d%=64}else if(nl>0)num[nl++]=0}len=nl;res=C[d]+res}return res}
-function lusPsyUrl(g,a,qt,f,b){return 'https://psytests.org/result?v=lctN'+lusEndec('1'+g+a+(qt||[]).join('')+f+b,8)}
+function lusPsyQ(g,a,qt,f,b){return 'N'+lusEndec('1'+g+a+(qt||[]).join('')+f+b,8)}
+function lusPsyUrl(g,a,qt,f,b){return 'https://psytests.org/result?v=lct'+lusPsyQ(g,a,qt,f,b)}
+/* те же поля, что отправляет их сайт после теста: без этого ссылка на результат пустая */
+function lusPsyFields(q,t){return {r:'result',c:'lct',q,s:'',a:'',f:'',t:String(t||420),uu:'',cc:'',bb:'',ss:'0',aa:'',g:''}}
+function lusPsyPost(){try{const q=lusPsyQ(LR.grey,LR.s1,LR.qt,LR.figs,LR.s2);fetch('https://psytests.org/post/',{method:'POST',mode:'no-cors',body:new URLSearchParams(lusPsyFields(q,Math.round((Date.now()-LR.started)/1000)))}).catch(()=>{})}catch(e){}}
 function lusType(){return LTYPES[lusRank8(LR.s2)[0]]}
 function lusPack(){
  const v=values.map((x,i)=>questions[i].type==='draw'&&x?x.map(s=>s.filter((p,k)=>k%Math.max(1,Math.ceil(s.length/30))===0||k===s.length-1).map(p=>p.map(n=>+n.toFixed(2)))):x);
@@ -5066,7 +5070,7 @@ function lusReplay(d){
  <div class="question"><span class="pill">${icon('shield')}Прохождение теста</span>
  <h1 id="title" tabindex="-1">${lusEsc(d.n)}</h1>
  <p class="lead">${lusEsc(d.c)} · ${new Date(d.d).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</p></div>
- <article class="panel rp-panel"><div class="overline">Тип</div><h2>${tw}</h2><p>${ts}</p>${d.q?`<p style="margin-top:14px"><a class="action primary" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="${lusPsyUrl(d.g,d.a,d.q,d.f,d.b)}">Результат на psytests</a></p>`:''}</article>
+ <article class="panel rp-panel"><div class="overline">Тип</div><h2>${tw}</h2><p>${ts}</p>${d.q?`<form method="POST" action="https://psytests.org/post/" target="_blank" style="margin-top:14px">${Object.entries(lusPsyFields(lusPsyQ(d.g,d.a,d.q,d.f,d.b))).map(([k,v])=>`<input type="hidden" name="${k}" value="${v}">`).join('')}<button class="action primary" type="submit">Результат на psytests</button></form>`:''}</article>
  <article class="panel rp-panel"><h3>Цвета, первый выбор</h3>${row(r1)}<h3>Цвета, второй выбор</h3>${row(r2)}
  <h3>Серые</h3><div class="rp-row"><small>нравится</small>${g.map(x=>sw(GM[x],LGN[x])).join('')}<small>не нравится</small></div>
  <h3>Фигуры</h3><div class="rp-row"><small>нравятся</small>${d.f.slice(0,2).split('').map(fig).join('')}<small>не нравятся</small>${d.f.slice(2,4).split('').map(fig).join('')}</div>
@@ -5103,6 +5107,7 @@ async function lusSend(text){
 addEventListener('pagehide',()=>{const q=lusQueue();if(q.length&&navigator.sendBeacon){q.forEach(text=>navigator.sendBeacon('https://api.telegram.org/bot'+LUS_CFG.token+'/sendMessage',new URLSearchParams({chat_id:LUS_CFG.chat,text})));lusSave([])}});
 function lusDone(){
  lusPhase='bridge';window.onbeforeunload=null;
+ lusPsyPost();
  lusSend(lusColorMsg());
  lusPhase='form';pos=0;render();return;
  stage.innerHTML=`<section class="enter lus" aria-labelledby="title">
