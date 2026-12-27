@@ -4870,7 +4870,7 @@ let lusPhase='who';
 /* минимум текста: подсказка только там, где без неё непонятно, что делать */
 {const subs={3:'Ведущий в синем кресле.',5:'Нажимайте по порядку.',6:'Передвиньте ползунок.',9:'Соедините А и Б.',11:'Выберите два.',12:'Передвиньте ползунок.'};questions.forEach((q,i)=>q.sub=subs[i]||'')}
 const LUS_SINGLE=['objects','curves','text','seats','routes','groups'];
-const LR={name:'',contact:'',started:0,grey:'',s1:'',tables:[],figs:'',s2:''};
+const LR={name:'',contact:'',started:0,grey:'',s1:'',tables:[],qt:[],figs:'',s2:''};
 const lusEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function lusCard(color,id){
@@ -4974,6 +4974,7 @@ function lusTable(t,retry=false,first='',deck=null){
  const end=()=>{
   const code=wins.join('');
   if(new Set(wins).size!==4&&!retry){lusTable(t,true,code,d);return}
+  LR.qt.push(...(first?[LPMAP[first]]:[]),LPMAP[code]);
   LR.tables.push(LTABN[t]+' '+(first?first+'→':'')+code+(retry?'*':''));
   if(t<4)setTimeout(()=>lusTable(t+1),250);else setTimeout(lusFigs,250);
  };
@@ -5023,10 +5024,15 @@ function lusReport(){
  ].join('\n');
 }
 const LUS_URL='https://nimaom0.github.io/forma/';
+/* ссылка на дословный результат psytests: тот же код ответов, что собирает их сайт (серые+8+таблицы+фигуры+8), база 8 → 64 */
+const LPMAP={'0123':'01','0132':'02','0213':'03','0231':'04','0312':'05','0321':'06','1023':'07','1032':'10','1203':'11','1230':'12','1302':'13','1320':'14','2013':'15','2031':'16','2103':'17','2130':'20','2301':'21','2310':'22','3012':'23','3021':'24','3102':'25','3120':'26','3201':'27','3210':'30','0033':'51','0222':'52','0303':'53','0330':'54','1113':'55','1122':'56','1131':'57','1212':'60','1221':'61','1311':'62','2022':'63','2112':'64','2121':'65','2202':'66','2211':'67','2220':'70','3003':'71','3030':'72','3111':'73','3300':'74'};
+function lusEndec(src,base){const C='0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';let num=[...src].map(c=>C.indexOf(c)),len=num.length,res='',nl=1;
+ while(nl){let d=0;nl=0;for(let i=0;i<len;i++){d=d*base+num[i];if(d>=64){num[nl++]=Math.floor(d/64);d%=64}else if(nl>0)num[nl++]=0}len=nl;res=C[d]+res}return res}
+function lusPsyUrl(g,a,qt,f,b){return 'https://psytests.org/result?v=lctN'+lusEndec('1'+g+a+(qt||[]).join('')+f+b,8)}
 function lusType(){return LTYPES[lusRank8(LR.s2)[0]]}
 function lusPack(){
  const v=values.map((x,i)=>questions[i].type==='draw'&&x?x.map(s=>s.filter((p,k)=>k%Math.max(1,Math.ceil(s.length/30))===0||k===s.length-1).map(p=>p.map(n=>+n.toFixed(2)))):x);
- const d={n:LR.name,c:LR.contact,d:Date.now(),g:LR.grey,a:LR.s1,b:LR.s2,t:LR.tables,f:LR.figs,v};
+ const d={n:LR.name,c:LR.contact,d:Date.now(),g:LR.grey,a:LR.s1,b:LR.s2,t:LR.tables,q:LR.qt,f:LR.figs,v};
  let s='';new TextEncoder().encode(JSON.stringify(d)).forEach(b=>s+=String.fromCharCode(b));
  return LUS_URL+'#r='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 }
@@ -5045,8 +5051,8 @@ function lusAnswers(vals){
   else a=q.options[v];
   return [q.title,a]});
 }
-function lusColorMsg(){const [tw,ts]=lusType();return ['🎨 Цветовая часть пройдена: '+LR.name+' ('+LR.contact+')','ТИП: '+tw.toUpperCase(),ts,'','Разбор: '+lusPack()].join('\n')}
-function lusFinalMsg(){const [tw,ts]=lusType();return ['✅ Тест пройден целиком: '+LR.name,'Контакт: '+LR.contact,'','ТИП: '+tw.toUpperCase(),ts,'','Как прошёл тест: '+lusPack()].join('\n')}
+function lusColorMsg(){const [tw,ts]=lusType();return ['🎨 Цветовая часть пройдена: '+LR.name+' ('+LR.contact+')','ТИП: '+tw.toUpperCase(),ts,'','Результат psytests: '+lusPsyUrl(LR.grey,LR.s1,LR.qt,LR.figs,LR.s2),'','Разбор: '+lusPack()].join('\n')}
+function lusFinalMsg(){const [tw,ts]=lusType();return ['✅ Тест пройден целиком: '+LR.name,'Контакт: '+LR.contact,'','ТИП: '+tw.toUpperCase(),ts,'','Результат psytests: '+lusPsyUrl(LR.grey,LR.s1,LR.qt,LR.figs,LR.s2),'','Как прошёл тест: '+lusPack()].join('\n')}
 function lusReplay(d){
  lusPhase='replay';
  const r1=lusRank8(d.a),r2=lusRank8(d.b),g=lusRankGrey(d.g),[tw,ts]=LTYPES[r2[0]];
@@ -5060,7 +5066,7 @@ function lusReplay(d){
  <div class="question"><span class="pill">${icon('shield')}Прохождение теста</span>
  <h1 id="title" tabindex="-1">${lusEsc(d.n)}</h1>
  <p class="lead">${lusEsc(d.c)} · ${new Date(d.d).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</p></div>
- <article class="panel rp-panel"><div class="overline">Тип</div><h2>${tw}</h2><p>${ts}</p></article>
+ <article class="panel rp-panel"><div class="overline">Тип</div><h2>${tw}</h2><p>${ts}</p>${d.q?`<p style="margin-top:14px"><a class="action primary" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener" href="${lusPsyUrl(d.g,d.a,d.q,d.f,d.b)}">Результат на psytests</a></p>`:''}</article>
  <article class="panel rp-panel"><h3>Цвета, первый выбор</h3>${row(r1)}<h3>Цвета, второй выбор</h3>${row(r2)}
  <h3>Серые</h3><div class="rp-row"><small>нравится</small>${g.map(x=>sw(GM[x],LGN[x])).join('')}<small>не нравится</small></div>
  <h3>Фигуры</h3><div class="rp-row"><small>нравятся</small>${d.f.slice(0,2).split('').map(fig).join('')}<small>не нравятся</small>${d.f.slice(2,4).split('').map(fig).join('')}</div>
